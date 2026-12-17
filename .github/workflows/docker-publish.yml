@@ -31,10 +31,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Inputs and event data are passed through env rather than `${{ }}` so
+      # that crafted values (e.g. a branch name) can't inject shell commands.
       - name: Build image
+        env:
+          IMAGE_NAME: ${{ inputs.IMAGE_NAME }}
+          TAG_SUFFIX: ${{ inputs.TAG_SUFFIX }}
+          BUILD_ARGS: ${{ inputs.BUILD_ARGS }}
         run: |
           set -x
-          docker build . --iidfile image_id --tag ${{ inputs.IMAGE_NAME }}:$GITHUB_RUN_NUMBER${{ inputs.TAG_SUFFIX }} ${{ inputs.BUILD_ARGS }}
+          # BUILD_ARGS is evaluated by the shell on purpose: callers pass a
+          # trusted shell fragment, e.g. `--build-arg USER_UID=$(id -u)`.
+          # Callers must never put event data (branch names, PR titles) in it.
+          eval "docker build . --iidfile image_id --tag \"\$IMAGE_NAME:\$GITHUB_RUN_NUMBER\$TAG_SUFFIX\" $BUILD_ARGS"
 
       - name: Login to GitHub Container Registry
         if: github.event_name == 'push'
@@ -46,24 +55,29 @@ jobs:
 
       - name: Push image to GitHub Container Registry
         if: github.event_name == 'push'
+        env:
+          IMAGE_NAME: ${{ inputs.IMAGE_NAME }}
+          TAG_SUFFIX: ${{ inputs.TAG_SUFFIX }}
         run: |
           set -x
-          IMAGE_NAME=${{ inputs.IMAGE_NAME }}
-          IMAGE_ID=ghcr.io/${{ github.repository_owner }}/$IMAGE_NAME
+          IMAGE_ID="ghcr.io/$GITHUB_REPOSITORY_OWNER/$IMAGE_NAME"
           # Change all uppercase to lowercase
-          IMAGE_ID=$(echo $IMAGE_ID | tr '[A-Z]' '[a-z]')
+          IMAGE_ID=$(echo "$IMAGE_ID" | tr '[A-Z]' '[a-z]')
           # Strip git ref prefix from version
-          VERSION=$(echo "${{ github.ref }}" | sed -e 's,.*/\(.*\),\1,')
+          VERSION=$(echo "$GITHUB_REF" | sed -e 's,.*/\(.*\),\1,')
           # Strip "v" prefix from tag name
-          [[ "${{ github.ref }}" == "refs/tags/"* ]] && VERSION=$(echo $VERSION | sed -e 's/^v//')
+          [[ "$GITHUB_REF" == "refs/tags/"* ]] && VERSION=$(echo "$VERSION" | sed -e 's/^v//')
           # Use Docker `latest` tag convention
           [ "$VERSION" == "main" -o "$VERSION" == "master" ] && VERSION=latest
-          echo IMAGE_ID=$IMAGE_ID
-          echo VERSION=$VERSION
-          TAG="$VERSION${{ inputs.TAG_SUFFIX }}"
-          echo TAG=$TAG
-          docker tag "$(cat image_id)" $IMAGE_ID:$TAG
-          docker push $IMAGE_ID:$TAG
+          echo "IMAGE_ID=$IMAGE_ID"
+          echo "VERSION=$VERSION"
+          TAG="$VERSION$TAG_SUFFIX"
+          echo "TAG=$TAG"
+          docker tag "$(cat image_id)" "$IMAGE_ID:$TAG"
+          docker push "$IMAGE_ID:$TAG"
 
       - name: Clean up image
-        run: docker image rm ${{ inputs.IMAGE_NAME }}:$GITHUB_RUN_NUMBER${{ inputs.TAG_SUFFIX }}
+        env:
+          IMAGE_NAME: ${{ inputs.IMAGE_NAME }}
+          TAG_SUFFIX: ${{ inputs.TAG_SUFFIX }}
+        run: docker image rm "$IMAGE_NAME:$GITHUB_RUN_NUMBER$TAG_SUFFIX"

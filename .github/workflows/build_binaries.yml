@@ -37,21 +37,31 @@ jobs:
 
       - name: Allow git dependencies
         if: github.event_name != 'push'
+        env:
+          GHA_TOKEN: ${{ secrets.GHA_TOKEN }}
+        # Values are passed through env (not `${{ }}`) to avoid shell injection.
         run: |
-          git config --global url."https://oxfordionics:${{ secrets.GHA_TOKEN }}@github.com".insteadOf ssh://git@github.com
-          git config --global url."https://oxfordionics:${{ secrets.GHA_TOKEN }}@github.com/".insteadOf git@github.com:
+          git config --global url."https://oxfordionics:$GHA_TOKEN@github.com".insteadOf ssh://git@github.com
+          git config --global url."https://oxfordionics:$GHA_TOKEN@github.com/".insteadOf git@github.com:
 
 
       - name: Install
         run: poetry install
 
       - name: Build Binaries
+        env:
+          VIVADO_ROOT_DIR: ${{ secrets.VIVADO_ROOT_DIR }}
+          VIVADO_VERSION: ${{ inputs.vivado_version || '2020.1' }}
+          GHA_TOKEN: ${{ secrets.GHA_TOKEN }}
+          WORKSPACE: ${{ github.workspace }}
+          CONFIG_MODULE: ${{ inputs.config_module }}
+        # Values are passed through env (not `${{ }}`) to avoid shell injection.
         run: |
-          export PATH=${{ secrets.VIVADO_ROOT_DIR }}/${{ inputs.vivado_version || '2020.1' }}/bin/:$PATH
+          export PATH="$VIVADO_ROOT_DIR/$VIVADO_VERSION/bin/:$PATH"
           poetry run binary_build \
             --gh-user oxionics \
-            --gh-password ${{ secrets.GHA_TOKEN }} \
+            --gh-password "$GHA_TOKEN" \
             --publish \
-            ${{ github.workspace }} \
-            ${{ inputs.config_module }} \
+            "$WORKSPACE" \
+            "$CONFIG_MODULE" \
             binaries
