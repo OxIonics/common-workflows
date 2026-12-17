@@ -29,7 +29,11 @@ jobs:
           GHA_TOKEN: ${{ secrets.GHA_TOKEN }}
 
       - name: Test
-        run: poetry run pytest -v ${{ inputs.TEST_PATH }}
+        env:
+          TEST_PATH: ${{ inputs.TEST_PATH }}
+        # Values are passed through env (not `${{ }}`) to avoid shell injection.
+        # TEST_PATH is deliberately unquoted: may hold multiple arguments.
+        run: poetry run pytest -v $TEST_PATH
 
   flake8:
     runs-on: self-hosted
@@ -42,7 +46,11 @@ jobs:
           GHA_TOKEN: ${{ secrets.GHA_TOKEN }}
 
       - name: Flake8
-        run: poetry run flake8 ${{ inputs.PACKAGE_NAME }}
+        env:
+          PACKAGE_NAME: ${{ inputs.PACKAGE_NAME }}
+        # Values are passed through env (not `${{ }}`) to avoid shell injection.
+        # PACKAGE_NAME is deliberately unquoted: may hold multiple arguments.
+        run: poetry run flake8 $PACKAGE_NAME
 
   yapf:
     runs-on: self-hosted
@@ -55,4 +63,8 @@ jobs:
           GHA_TOKEN: ${{ secrets.GHA_TOKEN }}
 
       - name: Yapf
-        run: poetry run yapf -d -r ${{ inputs.PACKAGE_NAME }}
+        env:
+          PACKAGE_NAME: ${{ inputs.PACKAGE_NAME }}
+        # Values are passed through env (not `${{ }}`) to avoid shell injection.
+        # PACKAGE_NAME is deliberately unquoted: may hold multiple arguments.
+        run: poetry run yapf -d -r $PACKAGE_NAME

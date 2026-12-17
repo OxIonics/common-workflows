@@ -62,7 +62,13 @@ jobs:
           pipx install maturin==0.13.2
 
       - name: Install Poetry dynamic versioning
-        run: pipx inject poetry poetry-dynamic-versioning==0.13.1 ${{ inputs.EXTRA_POETRY_INJECT_ARGS }}
+        env:
+          EXTRA_POETRY_INJECT_ARGS: ${{ inputs.EXTRA_POETRY_INJECT_ARGS }}
+        # bash on every OS so the env var syntax below also works on Windows.
+        shell: bash
+        # Values are passed through env (not `${{ }}`) to avoid shell injection.
+        # EXTRA_POETRY_INJECT_ARGS is deliberately unquoted: may hold multiple arguments.
+        run: pipx inject poetry poetry-dynamic-versioning==0.13.1 $EXTRA_POETRY_INJECT_ARGS
 
       - name: Install additional Python dependencies
         run: |
@@ -162,13 +168,22 @@ jobs:
           mv artifacts/*/* dist
 
       - name: Install Poetry dynamic versioning
-        run: pipx inject poetry poetry-dynamic-versioning==0.13.1 ${{ inputs.EXTRA_POETRY_INJECT_ARGS }}
+        env:
+          EXTRA_POETRY_INJECT_ARGS: ${{ inputs.EXTRA_POETRY_INJECT_ARGS }}
+        # Values are passed through env (not `${{ }}`) to avoid shell injection.
+        # EXTRA_POETRY_INJECT_ARGS is deliberately unquoted: may hold multiple arguments.
+        run: pipx inject poetry poetry-dynamic-versioning==0.13.1 $EXTRA_POETRY_INJECT_ARGS
 
       - name: Configure poetry
+        env:
+          PYPI_SERVER: ${{ secrets.PYPI_SERVER }}
+          PYPI_LOGIN: ${{ secrets.PYPI_LOGIN }}
+          PYPI_PASSWORD: ${{ secrets.PYPI_PASSWORD }}
+        # Values are passed through env (not `${{ }}`) to avoid shell injection.
         run: |
-          poetry config repositories.oxionics ${{ secrets.PYPI_SERVER }}
+          poetry config repositories.oxionics "$PYPI_SERVER"
           poetry config http-basic.oxionics \
-            ${{ secrets.PYPI_LOGIN }} ${{ secrets.PYPI_PASSWORD }}
+            "$PYPI_LOGIN" "$PYPI_PASSWORD"
 
       - name: Upload wheel
         if: |
