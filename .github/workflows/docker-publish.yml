@@ -14,6 +14,14 @@ on:
         required: false
         type: string
         default: ""
+      RUNNER_USER_BUILD_ARGS:
+        description: >-
+          Pass the runner's user name, user id, group id and docker group id
+          to the build as the USERNAME, USER_UID, USER_GID and DOCKER_GID
+          build args, for images whose user must match the runner's.
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   push:
@@ -38,12 +46,21 @@ jobs:
           IMAGE_NAME: ${{ inputs.IMAGE_NAME }}
           TAG_SUFFIX: ${{ inputs.TAG_SUFFIX }}
           BUILD_ARGS: ${{ inputs.BUILD_ARGS }}
+          RUNNER_USER_BUILD_ARGS: ${{ inputs.RUNNER_USER_BUILD_ARGS }}
         run: |
           set -x
-          # BUILD_ARGS is evaluated by the shell on purpose: callers pass a
-          # trusted shell fragment, e.g. `--build-arg USER_UID=$(id -u)`.
-          # Callers must never put event data (branch names, PR titles) in it.
-          eval "docker build . --iidfile image_id --tag \"\$IMAGE_NAME:\$GITHUB_RUN_NUMBER\$TAG_SUFFIX\" $BUILD_ARGS"
+          runner_args=()
+          if [ "$RUNNER_USER_BUILD_ARGS" = "true" ]; then
+            runner_args=(
+              --build-arg "USERNAME=$(id -u -n)"
+              --build-arg "USER_UID=$(id -u)"
+              --build-arg "USER_GID=$(id -g)"
+              --build-arg "DOCKER_GID=$(getent group docker | cut -d: -f3)"
+            )
+          fi
+          # BUILD_ARGS is deliberately unquoted so it splits into multiple
+          # arguments. It is never evaluated by the shell.
+          docker build . --iidfile image_id --tag "$IMAGE_NAME:$GITHUB_RUN_NUMBER$TAG_SUFFIX" "${runner_args[@]}" $BUILD_ARGS
 
       - name: Login to GitHub Container Registry
         if: github.event_name == 'push'
