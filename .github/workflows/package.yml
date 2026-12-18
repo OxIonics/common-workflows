@@ -35,7 +35,11 @@ jobs:
           submodules: recursive
 
       - name: Install Poetry dynamic versioning
-        run: pipx inject poetry poetry-dynamic-versioning[plugin]==1.8.2 ${{ inputs.EXTRA_POETRY_INJECT_ARGS }}
+        env:
+          EXTRA_POETRY_INJECT_ARGS: ${{ inputs.EXTRA_POETRY_INJECT_ARGS }}
+        # Passed through env (not `${{ }}`) to avoid shell injection.
+        # Deliberately unquoted: it holds multiple arguments.
+        run: pipx inject poetry poetry-dynamic-versioning[plugin]==1.8.2 $EXTRA_POETRY_INJECT_ARGS
 
       - name: Set default Rust toolchain
         run: rustup default stable
@@ -68,10 +72,13 @@ jobs:
             steps.poetry-lock-changed.outcome == 'skipped' ||
             steps.poetry-lock-changed.outputs.only_modified == 'false'
           )
+        env:
+          PYPI_SERVER: ${{ secrets.PYPI_SERVER }}
+          PYPI_LOGIN: ${{ secrets.PYPI_LOGIN }}
+          PYPI_PASSWORD: ${{ secrets.PYPI_PASSWORD }}
         run: |
-          poetry config repositories.oxionics ${{ secrets.PYPI_SERVER }}
-          poetry config http-basic.oxionics \
-            ${{ secrets.PYPI_LOGIN }} ${{ secrets.PYPI_PASSWORD }}
+          poetry config repositories.oxionics "$PYPI_SERVER"
+          poetry config http-basic.oxionics "$PYPI_LOGIN" "$PYPI_PASSWORD"
 
       - name: Upload wheel
         if: |

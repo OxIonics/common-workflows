@@ -42,4 +42,8 @@ jobs:
           CACHE_VIRTUAL_ENV: ${{ inputs.CACHE_VIRTUAL_ENV }}
 
       - name: Test
-        run: poe ${{ inputs.TEST_TASK }}
+        env:
+          TEST_TASK: ${{ inputs.TEST_TASK }}
+        # Values are passed through env (not `${{ }}`) to avoid shell injection.
+        # TEST_TASK is deliberately unquoted: may hold multiple arguments.
+        run: poe $TEST_TASK
