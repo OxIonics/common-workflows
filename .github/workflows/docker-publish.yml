@@ -26,29 +26,39 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # Inputs and event data are passed through env rather than `${{ }}` so
+      # that crafted values (e.g. a branch name) can't inject shell commands.
       - name: Build image
+        env:
+          IMAGE_NAME: ${{ inputs.IMAGE_NAME }}
+          BUILD_ARGS: ${{ inputs.BUILD_ARGS }}
         run: |
           set -x
-          docker build . --tag ${{ inputs.IMAGE_NAME}}:$GITHUB_RUN_NUMBER ${{ inputs.BUILD_ARGS }}
+          # BUILD_ARGS is deliberately unquoted so it splits into multiple
+          # arguments. It is never evaluated by the shell.
+          docker build . --tag "$IMAGE_NAME:$GITHUB_RUN_NUMBER" $BUILD_ARGS
 
       - name: Push image to GitHub Container Registry
         if: github.event_name == 'push'
+        env:
+          IMAGE_NAME: ${{ inputs.IMAGE_NAME }}
         run: |
           set -x
-          IMAGE_NAME=${{ inputs.IMAGE_NAME }}
-          IMAGE_ID=ghcr.io/${{ github.repository_owner }}/$IMAGE_NAME
+          IMAGE_ID="ghcr.io/$GITHUB_REPOSITORY_OWNER/$IMAGE_NAME"
           # Change all uppercase to lowercase
-          IMAGE_ID=$(echo $IMAGE_ID | tr '[A-Z]' '[a-z]')
+          IMAGE_ID=$(echo "$IMAGE_ID" | tr '[A-Z]' '[a-z]')
           # Strip git ref prefix from version
-          VERSION=$(echo "${{ github.ref }}" | sed -e 's,.*/\(.*\),\1,')
+          VERSION=$(echo "$GITHUB_REF" | sed -e 's,.*/\(.*\),\1,')
           # Strip "v" prefix from tag name
-          [[ "${{ github.ref }}" == "refs/tags/"* ]] && VERSION=$(echo $VERSION | sed -e 's/^v//')
+          [[ "$GITHUB_REF" == "refs/tags/"* ]] && VERSION=$(echo "$VERSION" | sed -e 's/^v//')
           # Use Docker `latest` tag convention
           [ "$VERSION" == "main" -o "$VERSION" == "master" ] && VERSION=latest
-          echo IMAGE_ID=$IMAGE_ID
-          echo VERSION=$VERSION
-          docker tag $IMAGE_NAME:$GITHUB_RUN_NUMBER $IMAGE_ID:$VERSION
-          docker push $IMAGE_ID:$VERSION
+          echo "IMAGE_ID=$IMAGE_ID"
+          echo "VERSION=$VERSION"
+          docker tag "$IMAGE_NAME:$GITHUB_RUN_NUMBER" "$IMAGE_ID:$VERSION"
+          docker push "$IMAGE_ID:$VERSION"
 
       - name: Clean up image
-        run: docker image rm ${{ inputs.IMAGE_NAME }}:$GITHUB_RUN_NUMBER
+        env:
+          IMAGE_NAME: ${{ inputs.IMAGE_NAME }}
+        run: docker image rm "$IMAGE_NAME:$GITHUB_RUN_NUMBER"

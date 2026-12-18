@@ -23,4 +23,8 @@ jobs:
           GHA_TOKEN: ${{ secrets.GHA_TOKEN }}
 
       - name: PyType
-        run: poetry run pytype ${{ inputs.PYTYPE_ARGS}}
+        env:
+          PYTYPE_ARGS: ${{ inputs.PYTYPE_ARGS }}
+        # Values are passed through env (not `${{ }}`) to avoid shell injection.
+        # PYTYPE_ARGS is deliberately unquoted: may hold multiple arguments.
+        run: poetry run pytype $PYTYPE_ARGS
