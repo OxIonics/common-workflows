@@ -43,7 +43,11 @@ jobs:
           toolchain: ${{ inputs.CLIPPY_TOOLCHAIN }}
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      - run: cargo clippy ${{ inputs.CLIPPY_FLAGS }}
+      # Passed through env (not `${{ }}`) to avoid shell injection.
+      # Deliberately unquoted: it holds multiple arguments.
+      - run: cargo clippy $CLIPPY_FLAGS
+        env:
+          CLIPPY_FLAGS: ${{ inputs.CLIPPY_FLAGS }}
 
   test:
     name: Test

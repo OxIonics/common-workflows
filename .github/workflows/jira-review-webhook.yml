@@ -30,6 +30,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TEAM_SLUG: ${{ inputs.team_slug }}
+          REPO_NAME: ${{ github.event.repository.name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           # Team is stripped from requested_teams once reviewed, so closed
           # events can't be filtered on the payload alone. Ask the timeline
@@ -50,9 +52,9 @@ jobs:
                 }
               }
             }' \
-            -F owner='${{ github.repository_owner }}' \
-            -F repo='${{ github.event.repository.name }}' \
-            -F number='${{ github.event.pull_request.number }}' \
+            -F owner="$GITHUB_REPOSITORY_OWNER" \
+            -F repo="$REPO_NAME" \
+            -F number="$PR_NUMBER" \
             --jq "[.data.repository.pullRequest.timelineItems.nodes[] | select(.requestedReviewer.slug == \"$TEAM_SLUG\")] | length > 0")
           echo "was_requested=${was_requested:-true}" >> "$GITHUB_OUTPUT"
 

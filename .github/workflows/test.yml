@@ -32,4 +32,8 @@ jobs:
           PYTHON_VERSION: ${{ matrix.python }}
 
       - name: Test
-        run: poe ${{ inputs.TEST_TASK }}
+        env:
+          TEST_TASK: ${{ inputs.TEST_TASK }}
+        # Passed through env (not `${{ }}`) to avoid shell injection.
+        # Deliberately unquoted so a task can be given with arguments.
+        run: poe $TEST_TASK
