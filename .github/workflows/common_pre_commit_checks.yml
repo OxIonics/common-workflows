@@ -24,22 +24,31 @@ jobs:
           GHA_TOKEN: ${{ secrets.GHA_TOKEN }}
 
       - name: Trailing white space
+        env:
+          FROM_REF: ${{ github.event.pull_request.base.sha || 'HEAD~1' }}
+        # Values are passed through env (not `${{ }}`) to avoid shell injection.
         run: >-
           poetry run pre-commit run
-          --from-ref=${{ github.event.pull_request.base.sha || 'HEAD~1' }}
+          --from-ref="$FROM_REF"
           --to-ref=HEAD
           trailing-whitespace
 
       - name: End of file
+        env:
+          FROM_REF: ${{ github.event.pull_request.base.sha || 'HEAD~1' }}
+        # Values are passed through env (not `${{ }}`) to avoid shell injection.
         run: >-
           poetry run pre-commit run
-          --from-ref=${{ github.event.pull_request.base.sha || 'HEAD~1' }}
+          --from-ref="$FROM_REF"
           --to-ref=HEAD
           end-of-file-fixer
 
       - name: Check added large files
+        env:
+          FROM_REF: ${{ github.event.pull_request.base.sha || 'HEAD~1' }}
+        # Values are passed through env (not `${{ }}`) to avoid shell injection.
         run: >-
           poetry run pre-commit run
-          --from-ref=${{ github.event.pull_request.base.sha || 'HEAD~1' }}
+          --from-ref="$FROM_REF"
           --to-ref=HEAD
           check-added-large-files
